@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Cobalt — Markdown Studio</title>
+<style>
+/* ============================================================
+   COBALT · Markdown Studio — app chrome
+   ============================================================ */
+:root{
+  --ui:-apple-system,"Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono","SF Mono","Fira Code",Consolas,"Liberation Mono",Menlo,monospace;
+  --primary:#1976D2; --primary-hover:#1565C0; --primary-deep:#0D47A1; --primary-ink:#0B3B7E;
+  --tint:#E3F2FD; --tint-soft:#F0F7FF;
+  --ink:#22364F; --ink-strong:#0D2C54; --ink-soft:#5B7692; --ink-faint:#8AA2BE;
+  --line:#DCE7F5; --line-soft:#E9F1FA;
+  --bg:#F2F6FC; --surface:#FFFFFF;
+  --shadow-1:0 1px 2px rgba(13,44,84,.07),0 2px 6px rgba(13,44,84,.05);
+  --shadow-2:0 4px 12px rgba(13,44,84,.11),0 2px 4px rgba(13,44,84,.06);
+  --shadow-3:0 12px 30px rgba(13,44,84,.18),0 4px 10px rgba(13,44,84,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--ui);color:var(--ink);overscroll-behavior:none;
+  -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(900px 520px at 88% -12%, rgba(25,118,210,.12), transparent 60%),
+    radial-gradient(760px 460px at -8% 112%, rgba(13,71,161,.10), transparent 60%),
+    var(--bg);
+}
+body::before{ /* ambient dot grid */
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:radial-gradient(rgba(13,71,161,.06) 1px, transparent 1.3px);
+  background-size:22px 22px;
+}
+.app{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column}
+button{font-family:var(--ui)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+
+/* ---------- entrance ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.appbar{animation:rise .45s .02s both cubic-bezier(.2,.7,.3,1)}
+.toolbar{animation:rise .45s .08s both cubic-bezier(.2,.7,.3,1)}
+.pane-editor{animation:rise .5s .14s both cubic-bezier(.2,.7,.3,1)}
+.divider{animation:rise .5s .18s both cubic-bezier(.2,.7,.3,1)}
+.pane-preview{animation:rise .5s .22s both cubic-bezier(.2,.7,.3,1)}
+.statusbar{animation:rise .45s .28s both cubic-bezier(.2,.7,.3,1)}
+
+/* ---------- app bar ---------- */
+.appbar{flex:none;display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;user-select:none}
+.brand-mark{width:38px;height:38px;flex:none;border-radius:11px;color:#fff;display:grid;place-items:center;
+  background:linear-gradient(135deg,#1E88E5,#0D47A1);box-shadow:0 5px 14px rgba(21,101,192,.4);
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.brand:hover .brand-mark{transform:rotate(-4deg) scale(1.05)}
+.brand-name{font-size:17.5px;font-weight:800;letter-spacing:-.02em;color:var(--ink-strong);line-height:1.1}
+.brand-sub{font-size:9.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--primary)}
+.appbar-actions{margin-left:auto;display:flex;gap:9px}
+
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;
+  border:0;border-radius:10px;font:600 13.5px var(--ui);cursor:pointer;user-select:none;white-space:nowrap;
+  transition:transform .16s ease,box-shadow .2s ease,background .2s ease,border-color .2s ease}
+.btn svg{width:16px;height:16px;flex:none}
+.btn:active{transform:translateY(1px) scale(.99)}
+.btn-filled{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(21,101,192,.38)}
+.btn-filled:hover{background:var(--primary-hover);transform:translateY(-1px);box-shadow:0 8px 18px rgba(21,101,192,.42)}
+.btn-tonal{background:var(--tint);color:var(--primary-deep)}
+.btn-tonal:hover{background:#D3E9FB;transform:translateY(-1px);box-shadow:var(--shadow-1)}
+.btn-outline{background:#fff;color:var(--primary-hover);border:1.5px solid #BBD6F2}
+.btn-outline:hover{background:var(--tint-soft);border-color:#9CC6F0;transform:translateY(-1px)}
+
+/* ---------- toolbar ---------- */
+.toolbar{flex:none;display:flex;align-items:center;gap:4px;padding:7px 16px;background:var(--surface);
+  border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.toolbar::-webkit-scrollbar{display:none}
+.tsep{width:1px;height:22px;background:var(--line);margin:0 7px;flex:none}
+.tool-right{margin-left:auto;display:flex;gap:4px;flex:none;padding-left:10px}
+.ibtn{position:relative;overflow:hidden;width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;
+  background:transparent;border-radius:9px;color:#41608A;cursor:pointer;
+  transition:background .18s,color .18s,transform .12s,box-shadow .18s}
+.ibtn svg{width:17px;height:17px}
+.ibtn:hover{background:var(--tint);color:var(--primary-deep)}
+.ibtn:active{transform:scale(.92)}
+.ibtn[aria-pressed="true"]{background:var(--tint);color:var(--primary-deep);box-shadow:inset 0 0 0 1.5px #BBD6F2}
+.hbtn{font-weight:800;font-size:11.5px;letter-spacing:.02em}
+
+/* ---------- workspace / panes ---------- */
+.workspace{flex:1;display:flex;gap:0;padding:12px 16px;min-height:0}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-1);
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.pane-editor{width:var(--split,50%);flex:none}
+.pane-editor:focus-within{border-color:#9CC6F0;box-shadow:var(--shadow-1),0 0 0 3px rgba(25,118,210,.13)}
+.pane-preview{flex:1;min-width:0}
+.pane-head{height:42px;flex:none;display:flex;align-items:center;gap:9px;padding:0 16px;
+  border-bottom:1px solid var(--line-soft);background:linear-gradient(#FFFFFF,#FBFDFF)}
+.pd-dot{width:8px;height:8px;flex:none}
+.dot-edit{border-radius:2.5px;background:var(--primary-deep)}
+.pane-tag{font:700 10.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft)}
+.pane-sub{font:500 11px var(--ui);color:var(--ink-faint)}
+.live{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font:700 10px var(--ui);letter-spacing:.16em;color:var(--primary-hover)}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--primary);animation:breathe 2.6s ease-in-out infinite}
+.live i.beat{animation:beat .55s ease-out}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(25,118,210,.35)}50%{box-shadow:0 0 0 5px rgba(25,118,210,0)}}
+@keyframes beat{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(25,118,210,.55)}100%{transform:scale(1.3);box-shadow:0 0 0 9px rgba(25,118,210,0)}}
+
+/* ---------- editor (textarea + highlight layer) ---------- */
+.editor-stack{flex:1;position:relative;min-height:0}
+.hl,.editor-stack textarea{
+  position:absolute;inset:0;margin:0;border:0;padding:22px 26px;
+  font:500 14.5px/1.75 var(--mono);letter-spacing:normal;tab-size:2;
+  white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;
+  font-variant-ligatures:none;background:transparent}
+.hl{overflow:hidden;pointer-events:none;color:#3A5878}
+.hl code{display:block;font:inherit}
+.editor-stack textarea{overflow:auto;color:transparent;caret-color:var(--primary-hover);resize:none;outline:none;z-index:2}
+.editor-stack textarea::placeholder{color:#A9BED6}
+.editor-stack textarea::selection{background:rgba(25,118,210,.18)}
+#editor::-webkit-scrollbar,.preview-scroll::-webkit-scrollbar{width:10px;height:10px}
+#editor::-webkit-scrollbar-thumb,.preview-scroll::-webkit-scrollbar-thumb{background:#C7DBF1;border-radius:99px;border:2.5px solid #fff}
+#editor::-webkit-scrollbar-thumb:hover,.preview-scroll::-webkit-scrollbar-thumb:hover{background:#9CC0EA}
+#editor,.preview-scroll{scrollbar-width:thin;scrollbar-color:#C7DBF1 transparent}
+
+/* editor token colors */
+.tk-marker{color:var(--primary);font-weight:700}
+.tk-h{font-weight:700}
+.tk-h1{color:#08306B}.tk-h2{color:#0D47A1}.tk-h3,.tk-h4,.tk-h5,.tk-h6{color:#1565C0}
+.tk-b{color:#0B2E59;font-weight:800}
+.tk-i{color:#0F6AB4;font-style:italic}
+.tk-s{color:#8296AC;text-decoration:line-through}
+.tk-code{color:#0B57D0;background:#E9F2FE;border-radius:4px}
+.tk-punct{color:#93AAC6}
+.tk-link{color:var(--primary-hover);font-weight:600}
+.tk-url{color:#7C93AE}
+.tk-img{color:var(--primary-deep);font-weight:600}
+.tk-quote{color:#4A6785;font-style:italic}
+.tk-hr{color:#9FB6D0;font-weight:700}
+.tk-fence{color:var(--primary);font-weight:700}
+.tk-fencebody{color:#2E4A68;background:#F4F9FF}
+
+/* ---------- divider ---------- */
+.divider{width:16px;flex:none;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none;border:0;background:transparent}
+.divider::before{content:"";width:4px;height:46px;border-radius:99px;background:var(--line);transition:background .2s,height .2s,box-shadow .2s}
+.divider:hover::before{background:#9CC6F0;height:70px}
+body.resizing::before{background:var(--primary);height:90px;box-shadow:0 0 0 4px rgba(25,118,210,.18)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing .pane{pointer-events:none}
+
+/* ---------- preview ---------- */
+.preview-scroll{flex:1;overflow:auto;min-height:0}
+.empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--ink-faint);text-align:center;padding:20px}
+.empty-state svg{width:44px;height:44px;stroke:#B9CDE6;margin-bottom:6px}
+.empty-state p{font-weight:700;font-size:15px;color:var(--ink-soft)}
+.empty-state span{font-size:12.5px}
+
+/* ---------- status bar ---------- */
+.statusbar{flex:none;height:36px;display:flex;align-items:center;gap:16px;padding:0 18px calc(0px + env(safe-area-inset-bottom));
+  font:500 12px var(--ui);color:var(--ink-soft);border-top:1px solid var(--line);background:#FBFDFF}
+.statusbar b{font-weight:700;color:var(--ink)}
+.sb-mid{margin:0 auto;font-weight:600;color:var(--ink-faint);letter-spacing:.02em}
+.sb-right{display:flex;align-items:center;gap:14px}
+.sep{width:1px;height:12px;background:var(--line);flex:none}
+.save{display:inline-flex;align-items:center;gap:6px}
+.save-dot{width:7px;height:7px;border-radius:50%;background:#18A058;transition:background .3s}
+.save.saving .save-dot{background:#F9AB00}
+.save.flash .save-dot{animation:savepop .5s ease}
+@keyframes savepop{0%{transform:scale(1)}40%{transform:scale(1.7);box-shadow:0 0 0 4px rgba(24,160,88,.18)}100%{transform:scale(1)}}
+
+/* ---------- ripple / tooltip / snackbar ---------- */
+.ripple{position:absolute;border-radius:50%;background:rgba(25,118,210,.22);transform:scale(0);animation:ripple .5s ease-out forwards;pointer-events:none}
+.btn-filled .ripple{background:rgba(255,255,255,.35)}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+.tooltip{position:fixed;z-index:80;background:var(--ink-strong);color:#EAF3FF;font:600 11px var(--ui);padding:6px 10px;border-radius:7px;
+  box-shadow:var(--shadow-2);opacity:0;transform:translateY(-4px);transition:opacity .16s,transform .16s;pointer-events:none;white-space:nowrap}
+.tooltip.show{opacity:1;transform:none}
+.snackbar{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:70;background:var(--ink-strong);color:#EAF3FF;
+  display:flex;align-items:center;gap:10px;padding:11px 18px 11px 14px;border-radius:12px;font:600 13px var(--ui);
+  box-shadow:var(--shadow-3);opacity:0;pointer-events:none;transition:.28s cubic-bezier(.2,.7,.3,1);max-width:calc(100vw - 32px)}
+.snackbar.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- mobile switch ---------- */
+.mobile-switch{position:fixed;left:50%;bottom:calc(48px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;
+  display:none;background:#fff;border:1px solid var(--line);border-radius:99px;box-shadow:var(--shadow-3);padding:4px}
+.seg-btn{position:relative;overflow:hidden;border:0;background:transparent;padding:9px 24px;border-radius:99px;
+  font:700 13px var(--ui);color:var(--ink-soft);cursor:pointer;transition:background .2s,color .2s}
+.seg-btn.active{background:var(--primary);color:#fff;box-shadow:0 3px 8px rgba(21,101,192,.4)}
+
+/* ---------- responsive ---------- */
+@media (max-width:920px){
+  .divider{display:none}
+  .workspace{padding:10px}
+  .pane-editor{width:100%!important}
+  .pane-preview{display:none}
+  body.m-preview .pane-preview{display:flex}
+  body.m-preview .pane-editor{display:none}
+  .mobile-switch{display:flex}
+  .btn .bl{display:none}
+  .btn{padding:0 12px}
+  .hl,.editor-stack textarea{font-size:16px} /* prevents iOS zoom */
+}
+@media (max-width:640px){
+  .brand-sub,.sb-mid,.pane-sub{display:none}
+  .statusbar{gap:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= APP BAR ================= -->
+  <header class="appbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.2" y="4.4" width="19.6" height="15.2" rx="3.2"/>
+          <path d="M6.3 15.3v-6.6l2.8 3.2 2.8-3.2v6.6"/>
+          <path d="M17 8.6v5m0 0-2-2m2 2 2-2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Cobalt</div>
+        <div class="brand-sub">Markdown Studio</div>
+      </div>
+    </div>
+    <div class="appbar-actions">
+      <button class="btn btn-outline" id="copyBtn" data-tip="Copy rendered HTML to clipboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>
+        <span class="bl">Copy HTML</span>
+      </button>
+      <button class="btn btn-tonal" id="htmlBtn" data-tip="Download as a standalone web page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M4.5 19.5h15"/></svg>
+        <span class="bl">Export HTML</span>
+      </button>
+      <button class="btn btn-filled" id="pdfBtn" data-tip="Download as PDF via the print dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M13.5 3v5.5H19"/></svg>
+        <span class="bl">Export PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= TOOLBAR ================= -->
+  <div class="toolbar" id="toolbar" role="toolbar" aria-label="Formatting">
+    <button class="ibtn hbtn" data-cmd="h1" data-tip="Heading 1" aria-label="Heading 1">H1</button>
+    <button class="ibtn hbtn" data-cmd="h2" data-tip="Heading 2" aria-label="Heading 2">H2</button>
+    <i class="tsep"></i>
+    <button class="ibtn" data-cmd="bold" data-tip="Bold · Ctrl+B" aria-label="Bold"><svg viewBox="0 0 24 24"><path d="M7.5 4.5h5.7a3.6 3.6 0 0 1 0 7.2H7.5zM7.5 11.7h6.5a3.8 3.8 0 0 1 0 7.6H7.5z" fill="currentColor" stroke="none"/></svg></button>
+    <button class="ibtn" data-cmd="italic" data-tip="Italic · Ctrl+I" aria-label="Italic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h6M7 19h6M14 5l-4 14"/></svg></button>
+    <button class="ibtn" data-cmd="strike" data-tip="Strikethrough" aria-label="Strikethrough"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 8.2c.5-1.8 2.5-2.9 5-2.9 2.7 0 4.6 1.2 4.9 3M17.3 15.4c-.4 1.9-2.4 3.1-5.2 3.1-2.8 0-4.9-1.3-5.2-3.2M4 12h16"/></svg></button>
+    <i class="tsep"></i>
+    <button class="ibtn" data-cmd="code" data-tip="Inline code" aria-label="Inline code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></button>
+    <button class="ibtn" data-cmd="codeblock" data-tip="Code block" aria-label="Code block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7.5-4 4.5 4 4.5M16 7.5l4 4.5-4 4.5M13.2 5.5l-2.4 13"/></svg></button>
+    <button class="ibtn" data-cmd="quote" data-tip="Blockquote" aria-label="Blockquote"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9.6 5.4 8.9 6.9c1.7.8 2.7 2 2.9 3.6-.3-.1-.7-.2-1.1-.2-1.9 0-3.3 1.4-3.3 3.3 0 1.9 1.4 3.3 3.3 3.3 2.2 0 3.7-1.8 3.7-4.4 0-3-1.9-5.7-4.8-7.1Zm8.5 0-.7 1.5c1.7.8 2.7 2 2.9 3.6-.3-.1-.7-.2-1.1-.2-1.9 0-3.3 1.4-3.3 3.3 0 1.9 1.4 3.3 3.3 3.3 2.2 0 3.7-1.8 3.7-4.4 0-3-1.9-5.7-4.8-7.1Z"/></svg></button>
+    <i class="tsep"></i>
+    <button class="ibtn" data-cmd="link" data-tip="Link · Ctrl+K" aria-label="Link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+    <button class="ibtn" data-cmd="image" data-tip="Image" aria-label="Image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 15.5-4.8-4.8L7 20"/></svg></button>
+    <i class="tsep"></i>
+    <button class="ibtn" data-cmd="ul" data-tip="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.4" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.4" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.4" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg></button>
+    <button class="ibtn" data-cmd="ol" data-tip="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><text x="2.6" y="8.3" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="inherit">1</text><text x="2.6" y="14.3" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="inherit">2</text><text x="2.6" y="20.3" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="inherit">3</text></svg></button>
+    <button class="ibtn" data-cmd="task" data-tip="Task list" aria-label="Task list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.2 12.3 2.6 2.6 5-5.5"/></svg></button>
+    <i class="tsep"></i>
+    <button class="ibtn" data-cmd="table" data-tip="Table" aria-label="Table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.8h17M10 9.8v9.7"/></svg></button>
+    <button class="ibtn" data-cmd="hr" data-tip="Horizontal rule" aria-label="Horizontal rule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 12h16"/><path d="M8 6.5h8M8 17.5h8" opacity=".4"/></svg></button>
+    <div class="tool-right">
+      <button class="ibtn" id="syncBtn" data-tip="Sync scrolling" aria-pressed="true" aria-label="Toggle scroll sync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3"/></svg></button>
+      <button class="ibtn" id="newBtn" data-tip="New document" aria-label="New document"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M13.5 3v5.5H19M12 12v6M9 15h6"/></svg></button>
+    </div>
+  </div>
+
+  <!-- ================= WORKSPACE ================= -->
+  <main class="workspace" id="workspace">
+    <section class="pane pane-editor" aria-label="Markdown editor">
+      <div class="pane-head">
+        <span class="pd-dot dot-edit"></span>
+        <span class="pane-tag">Markdown</span>
+        <span class="pane-sub">syntax highlighted</span>
+      </div>
+      <div class="editor-stack">
+        <pre class="hl" aria-hidden="true"><code id="hlCode"></code></pre>
+        <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+          placeholder="Start writing Markdown…" aria-label="Markdown source"></textarea>
+      </div>
+    </section>
+
+    <div class="divider" id="divider" role="separator" aria-orientation="vertical"
+         aria-label="Resize panes" aria-valuemin="22" aria-valuemax="78" tabindex="0"></div>
+
+    <section class="pane pane-preview" aria-label="Rendered preview">
+      <div class="pane-head">
+        <span class="pd-dot" style="border-radius:50%;background:#1976D2"></span>
+        <span class="pane-tag">Preview</span>
+        <span class="live"><i id="liveDot"></i>LIVE</span>
+      </div>
+      <div class="preview-scroll" id="previewScroll"></div>
+    </section>
+  </main>
+
+  <!-- ================= STATUS BAR ================= -->
+  <footer class="statusbar">
+    <span><b id="statWords">0</b> words</span><i class="sep"></i>
+    <span><b id="statChars">0</b> chars</span><i class="sep"></i>
+    <span><b id="statRead">0 min</b> read</span>
+    <span class="sb-mid" id="docName">untitled.md</span>
+    <div class="sb-right">
+      <span id="cursorPos">Ln 1, Col 1</span><i class="sep"></i>
+      <span class="save" id="saveState"><span class="save-dot"></span><span id="saveTxt">Saved</span></span>
+    </div>
+  </footer>
+</div>
+
+<!-- mobile view switch -->
+<div class="mobile-switch" role="tablist" aria-label="Editor or preview">
+  <button class="seg-btn active" data-view="editor">Write</button>
+  <button class="seg-btn" data-view="preview">Preview</button>
+</div>
+
+<div class="snackbar" id="snackbar" role="status">
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#7FB4FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+  <span id="snackMsg"></span>
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================================================================
+   0 · Elements & constants
+   ================================================================ */
+const $ = s => document.querySelector(s);
+const editor = $('#editor'), hlCode = $('#hlCode'), previewScroll = $('#previewScroll'),
+      workspace = $('#workspace'), divider = $('#divider'), toolbar = $('#toolbar'),
+      snackbar = $('#snackbar'), snackMsg = $('#snackMsg'), tooltip = $('#tooltip'),
+      liveDot = $('#liveDot'), saveState = $('#saveState'), saveTxt = $('#saveTxt');
+const STORAGE = 'cobalt.doc.v1';
+
+const UI_FONT  = '-apple-system,"Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif';
+const MONO_FONT= '"Cascadia Code","JetBrains Mono","SF Mono","Fira Code",Consolas,"Liberation Mono",Menlo,monospace';
+
+/* ================================================================
+   1 · Preview stylesheet (injected once, reused for both exports)
+   ================================================================ */
+const PREVIEW_CSS = `
+.md{max-width:780px;margin:0 auto;padding:34px 42px 90px;font-family:${UI_FONT};font-size:16px;line-height:1.75;color:#243B53;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{color:#0D2C54;line-height:1.3;font-weight:800;letter-spacing:-.015em;margin:1.5em 0 .55em}
+.md h1{font-size:2.15em;letter-spacing:-.025em;margin-top:.3em;padding-bottom:.4em;border-bottom:1px solid #DCE7F5;position:relative}
+.md h1::after{content:"";position:absolute;left:0;bottom:-1px;width:84px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1976D2,#64B5F6)}
+.md h2{font-size:1.55em}
+.md h3{font-size:1.25em}
+.md h4{font-size:1.08em}
+.md h5,.md h6{font-size:.92em;letter-spacing:.08em;text-transform:uppercase;color:#1565C0}
+.md p{margin:.85em 0}
+.md a{color:#1565C0;text-decoration:none;border-bottom:1px solid rgba(21,101,192,.35);transition:color .15s,border-color .15s}
+.md a:hover{color:#0D47A1;border-bottom-color:#0D47A1}
+.md strong{color:#0D2C54}
+.md del{color:#7A8CA3}
+.md code.inl{font-family:${MONO_FONT};font-size:.86em;background:#EAF3FE;color:#0B57D0;padding:.18em .45em;border-radius:6px;border:1px solid #D6E7FB}
+.md ul,.md ol{margin:.85em 0;padding-left:1.6em}
+.md li{margin:.34em 0}
+.md li::marker{color:#1976D2;font-weight:600}
+.md li.task{list-style:none;margin-left:-1.6em;display:flex;gap:.55em;align-items:baseline}
+.md li.task input{accent-color:#1976D2;width:15px;height:15px;transform:translateY(2px);flex:none}
+.md li.task .done{color:#7A8CA3;text-decoration:line-through}
+.md blockquote{margin:1.2em 0;padding:.85em 1.25em;border-left:4px solid #1976D2;background:#F2F8FF;border-radius:0 12px 12px 0;color:#3D5878}
+.md blockquote p{margin:.3em 0}
+.md hr{border:0;height:2px;margin:2.2em auto;background:linear-gradient(90deg,transparent,#BBD6F2,transparent)}
+.md img{max-width:100%;border-radius:12px;box-shadow:0 8px 22px rgba(13,44,84,.14);margin:.8em 0;display:block}
+.md table{border-collapse:collapse;margin:1.3em 0;width:100%;font-size:.95em;display:block;overflow-x:auto;box-shadow:0 0 0 1px #D6E4F5;border-radius:10px}
+.md th{background:#E8F1FD;color:#0D47A1;font-weight:700;padding:10px 14px;border-bottom:2px solid #C9DEF5}
+.md td{padding:9px 14px;border-bottom:1px solid #E3EDF9}
+.md tbody tr:nth-child(even){background:#F7FAFF}
+.md tbody tr:hover{background:#EFF6FF}
+.md .codeblock{margin:1.3em 0;border-radius:14px;overflow:hidden;background:#0D1D31;box-shadow:0 10px 24px rgba(9,32,63,.22)}
+.md .codebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#122844;border-bottom:1px solid #1E3A5F}
+.md .codebar .lang{font:700 10.5px ${MONO_FONT};letter-spacing:.14em;text-transform:uppercase;color:#7FB4FF}
+.md .codecopy{border:0;background:rgba(127,180,255,.14);color:#A7CBF5;font:600 11px ${UI_FONT};padding:4px 11px;border-radius:7px;cursor:pointer;transition:background .18s,color .18s}
+.md .codecopy:hover{background:rgba(127,180,255,.28);color:#fff}
+.md .codeblock pre{margin:0;padding:16px 18px;overflow-x:auto}
+.md .codeblock code{font:500 13.5px/1.7 ${MONO_FONT};color:#D9E6F7;white-space:pre;background:none;border:0;padding:0}
+.c-kw{color:#82AAFF;font-weight:600}
+.c-str{color:#FFCF87}
+.c-com{color:#5E7A9E;font-style:italic}
+.c-num{color:#7CDCCE}
+body.md-page{margin:0;background:#F2F6FC;padding:32px 16px}
+@media (max-width:640px){.md{padding:24px 18px 70px;font-size:15px}}
+@media print{
+  body.md-page{background:#fff;padding:0}
+  .md{max-width:none;padding:0;font-size:12pt}
+  .md .codecopy{display:none}
+  .md .codeblock{box-shadow:none}
+  .md .codeblock pre{white-space:pre-wrap}
+  .md h1,.md h2,.md h3,.md h4{page-break-after:avoid}
+  .md .codeblock,.md table,.md blockquote,.md img{page-break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+`;
+const styleEl = document.createElement('style');
+styleEl.textContent = PREVIEW_CSS;
+document.head.appendChild(styleEl);
+
+/* ================================================================
+   2 · Starter document
+   ================================================================ */
+const STARTER = `# Cobalt Markdown Studio
+
+Write on the **left**, watch it render on the **right** — instantly. This whole tool is a single file with *zero dependencies*: parser, syntax highlighting and exports, all hand-rolled.
+
+> "The scariest moment is always just before you start."
+> — *Stephen King, On Writing*
+
+## Everything a draft needs
+
+- **Live preview** with polished, print-ready typography
+- Editor *syntax highlighting* for headings, **bold**, *italics*, \`inline code\` and more
+- Lists that nest gracefully:
+  1. Numbered thoughts
+  2. ~~Chaos~~ Structure
+- Tasks you can actually tick off:
+  - [x] Build the parser
+  - [x] Wire up the exports
+  - [ ] Write something brilliant
+
+## Code, beautifully framed
+
+\`\`\`js
+// A tiny debounce — the heartbeat of the live preview
+function debounce(fn, wait = 120) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+}
+\`\`\`
+
+## Tables that keep their shape
+
+| Feature      | Status | Notes                      |
+| :----------- | -----: | :------------------------- |
+| Live preview | Ready  | Renders on every keystroke |
+| HTML export  | Ready  | One click, full document   |
+| PDF export   | Ready  | Uses your print dialog     |
+
+## Links & images
+
+Read the [CommonMark spec](https://commonmark.org), or drop an image straight in:
+
+![Banner: images render too](data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='880' height='200'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%231E88E5'/><stop offset='1' stop-color='%230D47A1'/></linearGradient></defs><rect width='880' height='200' fill='url(%23g)'/><circle cx='790' cy='30' r='95' fill='%23ffffff' opacity='.08'/><circle cx='110' cy='185' r='70' fill='%23ffffff' opacity='.07'/><text x='440' y='108' font-family='Segoe UI, sans-serif' font-size='26' font-weight='600' fill='%23EAF3FF' text-anchor='middle'>Images render too — drop any URL</text></svg>)
+
+---
+
+##### Pro tips
+
+- **Ctrl / Cmd + B** bold · **Ctrl / Cmd + I** italic · **Ctrl / Cmd + K** link
+- \`Tab\` indents · \`Enter\` continues lists · \`Ctrl / Cmd + S\` saves
+- Your draft autosaves to this browser — drag the divider to resize the panes.
+
+*Clear this page from the toolbar and make it yours.*`;
+
+/* ================================================================
+   3 · Utilities
+   ================================================================ */
+const escapeHtml = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const esc = escapeHtml;
+const safeUrl = u => { u = u.trim(); return /^javascript:/i.test(u) ? '#' : u; };
+
+function copyText(t){
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  return new Promise((res, rej) => {
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? res() : rej(new Error('copy')); }
+    catch(e){ rej(e); }
+    ta.remove();
+  });
+}
+
+let toastT;
+function toast(msg){
+  snackMsg.textContent = msg;
+  snackbar.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => snackbar.classList.remove('show'), 2600);
+}
+
+function docTitle(){
+  const m = editor.value.match(/^#\s+(.+)$/m);
+  return m ? m[1].replace(/[`*_~[\]()!#>]/g,'').trim() : 'Untitled document';
+}
+function slug(s){
+  return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'untitled';
+}
+
+/* ================================================================
+   4 · Markdown → HTML parser
+   ================================================================ */
+function inline(text){
+  let s = escapeHtml(text);
+  const st = [];
+  const put = h => { st.push(h); return '\u0000' + (st.length - 1) + '\u0000'; };
+
+  // code spans (protected first)
+  s = s.replace(/(`{1,3})([^`\n]+?)\1/g, (m, f, c) => {
+    if (c.length > 1 && c[0] === ' ' && c.endsWith(' ')) c = c.slice(1, -1);
+    return put('<code class="inl">' + c + '</code>');
+  });
+  // images
+  s = s.replace(/!\[([^\]\n]*)\]\(([^)\n]+)\)/g, (m, a, u) =>
+    put('<img src="' + safeUrl(u) + '" alt="' + a + '" loading="lazy">'));
+  // links
+  s = s.replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g, (m, t, u) =>
+    put('<a href="' + safeUrl(u) + '" target="_blank" rel="noopener">' + t + '</a>'));
+  // <autolinks>
+  s = s.replace(/(^|[\s(])&lt;(https?:\/\/[^\s&]+)&gt;/g, (m, p, u) =>
+    p + put('<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'));
+  // bare URLs
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g, (m, p, u) =>
+    p + put('<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'));
+  // bold (inner emphasis processed recursively)
+  const emph = x => x
+    .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<del>$1</del>')
+    .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '<em>$1</em>')
+    .replace(/(^|[\s(])_((?=[^\s_])[^_\n]*?[^\s_])_(?=$|[\s).,!?:;-])/g, '$1<em>$2</em>');
+  s = s.replace(/(\*\*|__)(\S(?:[^\n]*?\S)?)\1/g, (m, d, inner) =>
+    put('<strong>' + emph(inner) + '</strong>'));
+  s = emph(s);
+
+  let prev;
+  do { prev = s; s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => st[+i]); } while (s !== prev);
+  return s;
+}
+
+function codeHL(s, lang){
+  const st = [];
+  const put = h => { st.push(h); return '\u0002' + (st.length - 1) + '\u0002'; };
+  s = s.replace(/(&quot;(?:(?!&quot;)[^\n])*?&quot;|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`)/g,
+    m => put('<span class="c-str">' + m + '</span>'));
+  s = s.replace(/&lt;!--[\s\S]*?--&gt;/g, m => put('<span class="c-com">' + m + '</span>'));
+  s = s.replace(/\/\*[\s\S]*?\*\//g, m => put('<span class="c-com">' + m + '</span>'));
+  s = s.replace(/(^|[\s;{(=,])(\/\/[^\n]*)/g, (m, p, c) => p + put('<span class="c-com">' + c + '</span>'));
+  if (/^(python|py|sh|bash|shell|zsh|yaml|yml|ruby|r|toml|makefile|dockerfile)$/i.test(lang || ''))
+    s = s.replace(/(^|\s)(#[^\n]*)/g, (m, p, c) => p + put('<span class="c-com">' + c + '</span>'));
+  s = s.replace(/\b(function|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|default|try|catch|finally|throw|async|await|yield|typeof|instanceof|delete|void|this|super|const|let|var|of|in|true|false|null|undefined|def|lambda|elif|pass|raise|with|as|is|not|and|or|None|True|False|print|self|public|private|static|int|float|struct|enum|interface|package|implements|fn|match|impl|mut|use)\b/g,
+    m => put('<span class="c-kw">' + m + '</span>'));
+  s = s.replace(/\d+(?:\.\d+)?/g, (m, off, str) =>
+    (str[off-1] === '\u0002' || str[off + m.length] === '\u0002') ? m : put('<span class="c-num">' + m + '</span>'));
+  let prev;
+  do { prev = s; s = s.replace(/\u0002(\d+)\u0002/g, (m, i) => st[+i]); } while (s !== prev);
+  return s;
+}
+
+function codeBlock(lang, code){
+  return '<div class="codeblock"><div class="codebar"><span class="lang">' +
+    escapeHtml(lang || 'code') +
+    '</span><button type="button" class="codecopy">Copy</button></div><pre><code>' +
+    codeHL(escapeHtml(code), lang) + '</code></pre></div>';
+}
+
+const tableSep = l => /^\s*\|?\s*:?-{2,}:?(\s*\|\s*:?-{2,}:?)*\s*\|?\s*$/.test(l) && l.includes('-');
+
+function parseTable(lines, i){
+  const split = r => {
+    r = r.trim();
+    if (r.startsWith('|')) r = r.slice(1);
+    if (r.endsWith('|')) r = r.slice(0, -1);
+    return r.split('|').map(c => c.trim());
+  };
+  const head = split(lines[i]);
+  const aligns = split(lines[i+1]).map(c =>
+    /^:-+:$/.test(c) ? 'center' : /^-+:$/.test(c) ? 'right' : /^:-+$/.test(c) ? 'left' : '');
+  i += 2;
+  const rows = [];
+  while (i < lines.length && lines[i].includes('|') && !/^\s*$/.test(lines[i])) { rows.push(split(lines[i])); i++; }
+  const cell = (c, x, tag) => '<' + tag + (aligns[x] ? ' style="text-align:' + aligns[x] + '"' : '') + '>' +
+    inline(c || '') + '</' + tag + '>';
+  let h = '<table><thead><tr>' + head.map((c, x) => cell(c, x, 'th')).join('') + '</tr></thead><tbody>';
+  h += rows.map(r => '<tr>' + head.map((_, x) => cell(r[x], x, 'td')).join('') + '</tr>').join('');
+  return [h + '</tbody></table>', i];
+}
+
+function collectList(lines, i){
+  const items = [], n = lines.length;
+  const blank = l => /^\s*$/.test(l);
+  while (i < n){
+    const l = lines[i];
+    const m = l.match(/^(\s*)([-*+]|\d{1,9}[.)])\s+([\s\S]*)$/);
+    if (m){ items.push({ indent: m[1].replace(/\t/g,'  ').length, ordered: /^\d/.test(m[2]), content: m[3] }); i++; continue; }
+    if (blank(l)){
+      let j = i; while (j < n && blank(lines[j])) j++;
+      if (j < n && /^\s*([-*+]|\d{1,9}[.)])\s+/.test(lines[j])) { i = j; continue; }
+      break;
+    }
+    if (items.length && /^(\s{2,}|\t)\S/.test(l)) { items[items.length-1].content += ' ' + l.trim(); i++; continue; }
+    break;
+  }
+  return [items, i];
+}
+
+function buildList(items){
+  let html = '';
+  const stack = [];
+  for (const it of items){
+    const type = it.ordered ? 'ol' : 'ul';
+    let task = null, text = it.content;
+    const tm = text.match(/^\[( |x|X)\]\s+([\s\S]*)$/);
+    if (tm){ task = tm[1] !== ' '; text = tm[2]; }
+    if (!stack.length){ html += '<' + type + '>'; stack.push({ type, indent: it.indent }); }
+    else if (it.indent > stack[stack.length-1].indent){ html += '<' + type + '>'; stack.push({ type, indent: it.indent }); }
+    else {
+      while (stack.length > 1 && it.indent < stack[stack.length-1].indent)
+        html += '</li></' + stack.pop().type + '>';
+      html += '</li>';
+      if (stack[stack.length-1].type !== type){
+        html += '</' + stack.pop().type + '><' + type + '>';
+        stack.push({ type, indent: it.indent });
+      }
+    }
+    html += task === null
+      ? '<li>' + inline(text)
+      : '<li class="task"><input type="checkbox" disabled' + (task ? ' checked' : '') +
+        '><span' + (task ? ' class="done"' : '') + '>' + inline(text) + '</span>';
+  }
+  while (stack.length) html += '</li></' + stack.pop().type + '>';
+  return html;
+}
+
+function parseMarkdown(src){
+  const lines = src.replace(/\r\n?/g, '\n').split('\n');
+  const n = lines.length;
+  const blank = l => /^\s*$/.test(l);
+  let i = 0, html = '';
+  while (i < n){
+    const line = lines[i];
+    if (blank(line)){ i++; continue; }
+    let m;
+    // fenced code
+    if (m = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`]*)/)){
+      const fence = m[1][0] === '`' ? '```' : '~~~';
+      const lang = m[2]; i++;
+      const buf = [];
+      while (i < n && !lines[i].trim().startsWith(fence)) { buf.push(lines[i]); i++; }
+      i++;
+      html += codeBlock(lang, buf.join('\n')); continue;
+    }
+    // heading
+    if (m = line.match(/^(#{1,6})\s+([\s\S]*?)\s*#*\s*$/)){
+      const lv = m[1].length;
+      html += '<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'; i++; continue;
+    }
+    // hr
+    if (/^\s{0,3}((-\s*){3,}|(_\s*){3,}|(\*\s*){3,})$/.test(line)){ html += '<hr>'; i++; continue; }
+    // blockquote
+    if (/^\s*>/.test(line)){
+      const buf = [];
+      while (i < n && /^\s*>/.test(lines[i])) { buf.push(lines[i].replace(/^\s*> ?/, '')); i++; }
+      html += '<blockquote>' + parseMarkdown(buf.join('\n')) + '</blockquote>'; continue;
+    }
+    // table
+    if (line.includes('|') && i + 1 < n && tableSep(lines[i+1])){
+      const [t, ni] = parseTable(lines, i); html += t; i = ni; continue;
+    }
+    // list
+    if (/^\s*([-*+]|\d{1,9}[.)])\s+/.test(line)){
+      const [items, ni] = collectList(lines, i); html += buildList(items); i = ni; continue;
+    }
+    // paragraph
+    const buf = [line]; i++;
+    while (i < n && !blank(lines[i])
+      && !/^\s{0,3}(#{1,6}\s|>|`{3,}|~{3,})/.test(lines[i])
+      && !/^\s*([-*+]|\d{1,9}[.)])\s+/.test(lines[i])
+      && !/^\s{0,3}((-\s*){3,}|(_\s*){3,}|(\*\s*){3,})$/.test(lines[i])
+      && !/^\s*\|/.test(lines[i])) { buf.push(lines[i]); i++; }
+    html += '<p>' + buf.map((l, x) => {
+      const br = /\s{2,}$|\\$/.test(l);
+      return inline(l.trim()) + (x < buf.length - 1 ? (br ? '<br>' : ' ') : '');
+    }).join('') + '</p>';
+  }
+  return html;
+}
+
+/* ================================================================
+   5 · Editor syntax highlighting (overlay layer)
+   ================================================================ */
+function inlineHL(raw){
+  let s = esc(raw);
+  const st = [];
+  const put = h => { st.push(h); return '\u0001' + (st.length - 1) + '\u0001'; };
+  s = s.replace(/(`{1,3})([^`\n]+?)\1/g, m => put('<span class="tk-code">' + m + '</span>'));
+  s = s.replace(/!\[([^\]\n]*)\]\(([^)\n]*)\)/g, (m, a, u) =>
+    put('<span class="tk-punct">![</span><span class="tk-img">' + a + '</span><span class="tk-punct">](</span><span class="tk-url">' + u + '</span><span class="tk-punct">)</span>'));
+  s = s.replace(/\[([^\]\n]*)\]\(([^)\n]*)\)/g, (m, t, u) =>
+    put('<span class="tk-punct">[</span><span class="tk-link">' + t + '</span><span class="tk-punct">](</span><span class="tk-url">' + u + '</span><span class="tk-punct">)</span>'));
+  s = s.replace(/(\*\*|__)(\S(?:[^\n]*?\S)?)\1/g, m => put('<span class="tk-b">' + m + '</span>'));
+  s = s.replace(/~~(?=\S)([^~\n]*?\S)~~/g, m => put('<span class="tk-s">' + m + '</span>'));
+  s = s.replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, m => put('<span class="tk-i">' + m + '</span>'));
+  s = s.replace(/(^|[\s(])_((?=[^\s_])[^_\n]*?[^\s_])_(?=$|[\s).,!?:;-])/g,
+    (m, p, c) => put(p + '<span class="tk-i">_' + c + '_</span>'));
+  let prev;
+  do { prev = s; s = s.replace(/\u0001(\d+)\u0001/g, (m, i) => st[+i]); } while (s !== prev);
+  return s;
+}
+
+function highlightEditor(src){
+  const lines = src.split('\n');
+  let inF = false;
+  const out = [];
+  for (const raw of lines){
+    if (inF){
+      if (/^\s*(```|~~~)/.test(raw)){ inF = false; out.push('<span class="tk-fence">' + esc(raw) + '</span>'); }
+      else out.push('<span class="tk-fencebody">' + (esc(raw) || ' ') + '</span>');
+      continue;
+    }
+    if (/^\s*(```|~~~)/.test(raw)){ inF = true; out.push('<span class="tk-fence">' + esc(raw) + '</span>'); continue; }
+    let m;
+    if (m = raw.match(/^(#{1,6})(\s+)([\s\S]*)$/)){
+      out.push('<span class="tk-h tk-h' + m[1].length + '"><span class="tk-marker">' + m[1] + '</span>' + esc(m[2]) + inlineHL(m[3]) + '</span>');
+      continue;
+    }
+    if (/^\s{0,3}((-\s*){3,}|(_\s*){3,}|(\*\s*){3,})$/.test(raw)){
+      out.push('<span class="tk-hr">' + esc(raw) + '</span>'); continue;
+    }
+    if (m = raw.match(/^(\s*(?:>\s?)+)([\s\S]*)$/)){
+      out.push('<span class="tk-quote"><span class="tk-marker">' + esc(m[1]) + '</span>' + inlineHL(m[2]) + '</span>'); continue;
+    }
+    if (m = raw.match(/^(\s*)([-*+]|\d{1,9}[.)])(\s+)([\s\S]*)$/)){
+      out.push(esc(m[1]) + '<span class="tk-marker">' + esc(m[2]) + '</span>' + esc(m[3]) + inlineHL(m[4])); continue;
+    }
+    out.push(inlineHL(raw));
+  }
+  return out.join('\n');
+}
+
+/* ================================================================
+   6 · Render pipeline
+   ================================================================ */
+const EMPTY_HTML = `<div class="empty-state">
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+  <p>Nothing to preview yet</p><span>Start typing on the left — rendering happens live.</span></div>`;
+
+let beatT;
+function pulseLive(){
+  liveDot.classList.remove('beat'); void liveDot.offsetWidth; liveDot.classList.add('beat');
+  clearTimeout(beatT); beatT = setTimeout(() => liveDot.classList.remove('beat'), 600);
+}
+
+function renderHighlight(){
+  const v = editor.value;
+  hlCode.innerHTML = highlightEditor(v) + (v.endsWith('\n') ? ' ' : '');
+}
+
+function updateStats(){
+  const v = editor.value;
+  const words = v.trim() ? v.trim().split(/\s+/).length : 0;
+  $('#statWords').textContent = words.toLocaleString();
+  $('#statChars').textContent = v.length.toLocaleString();
+  $('#statRead').textContent = words ? Math.max(1, Math.round(words / 220)) + ' min' : '0 min';
+  $('#docName').textContent = slug(docTitle()) + '.md';
+}
+
+function render(){
+  const v = editor.value;
+  const st = previewScroll.scrollTop;
+  previewScroll.innerHTML = v.trim() ? '<article class="md">' + parseMarkdown(v) + '</article>' : EMPTY_HTML;
+  previewScroll.scrollTop = st;
+  pulseLive();
+  updateStats();
+}
+
+function updateCursor(){
+  const pos = editor.selectionStart;
+  const upto = editor.value.slice(0, pos).split('\n');
+  $('#cursorPos').textContent = 'Ln ' + upto.length + ', Col ' + (upto[upto.length-1].length + 1);
+}
+
+/* ================================================================
+   7 · Editing commands (toolbar + shortcuts)
+   ================================================================ */
+function insertText(text){
+  editor.focus();
+  let ok = false;
+  try { ok = document.execCommand('insertText', false, text); } catch(_){}
+  if (!ok){
+    const s = editor.selectionStart, e = editor.selectionEnd;
+    editor.setRangeText(text, s, e, 'end');
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  return ok;
+}
+
+function lineTransform(fn){
+  const v = editor.value, s = editor.selectionStart, e = editor.selectionEnd;
+  const ls = v.lastIndexOf('\n', s - 1) + 1;
+  let le = v.indexOf('\n', e); if (le < 0) le = v.length;
+  const out = fn(v.slice(ls, le).split('\n')).join('\n');
+  editor.setSelectionRange(ls, le);
+  insertText(out);
+  editor.setSelectionRange(ls, ls + out.length);
+}
+
+function togglePrefix(add, re){
+  lineTransform(lines => {
+    const nn = lines.filter(l => l.trim());
+    const all = nn.length && nn.every(l => re.test(l));
+    return lines.map(l => !l.trim() ? l : (all ? l.replace(re, '') : (re.test(l) ? l : add + l)));
+  });
+}
+
+function heading(n){
+  lineTransform(lines => lines.map(l => {
+    const m = l.match(/^(#{1,6})\s+([\s\S]*)$/);
+    const body = m ? m[2] : l;
+    return (m && m[1].length === n) ? body : '#'.repeat(n) + ' ' + body;
+  }));
+}
+
+function surround(before, after, ph){
+  const s = editor.selectionStart, e = editor.selectionEnd;
+  const sel = editor.value.slice(s, e) || ph;
+  insertText(before + sel + after);
+  editor.setSelectionRange(s + before.length, s + before.length + sel.length);
+}
+
+function linkCmd(){
+  const s = editor.selectionStart, e = editor.selectionEnd, sel = editor.value.slice(s, e);
+  if (sel){ insertText('[' + sel + '](url)'); editor.setSelectionRange(s + sel.length + 3, s + sel.length + 6); }
+  else { insertText('[link text](url)'); editor.setSelectionRange(s + 1, s + 10); }
+}
+
+function imageCmd(){
+  const s = editor.selectionStart, e = editor.selectionEnd, sel = editor.value.slice(s, e);
+  if (sel){ insertText('![' + sel + '](image-url)'); editor.setSelectionRange(s + sel.length + 4, s + sel.length + 13); }
+  else { insertText('![alt text](image-url)'); editor.setSelectionRange(s + 2, s + 10); }
+}
+
+function blockInsert(inner, pad){
+  const v = editor.value, s = editor.selectionStart;
+  const pre = (s > 0 && v[s-1] !== '\n') ? '\n' : '';
+  const body = pad ? '\n' : '';
+  insertText(body + pre + inner);
+  return s + body.length + pre.length;
+}
+
+function codeBlockCmd(){
+  const s = editor.selectionStart, sel = editor.value.slice(s, editor.selectionEnd) || 'code';
+  const base = blockInsert('', false);
+  insertText('```\n' + sel + '\n```\n');
+  editor.setSelectionRange(base + 4, base + 4 + sel.length);
+}
+
+function runCmd(cmd){
+  switch (cmd){
+    case 'h1': return heading(1);
+    case 'h2': return heading(2);
+    case 'bold': return surround('**', '**', 'bold text');
+    case 'italic': return surround('*', '*', 'italic text');
+    case 'strike': return surround('~~', '~~', 'struck text');
+    case 'code': return surround('`', '`', 'code');
+    case 'codeblock': return codeBlockCmd();
+    case 'link': return linkCmd();
+    case 'image': return imageCmd();
+    case 'ul': return togglePrefix('- ', /^\s*[-*+]\s+/);
+    case 'task': return togglePrefix('- [ ] ', /^\s*[-*+]\s+\[[ xX]\]\s+/);
+    case 'quote': return togglePrefix('> ', /^\s*>\s?/);
+    case 'ol': return lineTransform(lines => {
+      const nn = lines.filter(l => l.trim());
+      const all = nn.length && nn.every(l => /^\s*\d+[.)]\s+/.test(l));
+      let n = 0;
+      return lines.map(l => {
+        if (!l.trim()) return l;
+        const body = l.replace(/^\s*\d+[.)]\s+/, '');
+        return all ? body : (++n) + '. ' + body;
+      });
+    });
+    case 'table': {
+      blockInsert('| Column 1 | Column 2 | Column 3 |\n| :------- | :------: | -------: |\n| Cell     | Cell     | Cell     |\n', true);
+      return;
+    }
+    case 'hr': blockInsert('\n---\n', true); return;
+  }
+}
+
+toolbar.addEventListener('click', e => {
+  const b = e.target.closest('[data-cmd]');
+  if (b) runCmd(b.dataset.cmd);
+});
+
+/* ================================================================
+   8 · Editor events
+   ================================================================ */
+let renderT, saveT;
+editor.addEventListener('input', () => {
+  renderHighlight();
+  clearTimeout(renderT); renderT = setTimeout(render, 70);
+  saveState.classList.add('saving'); saveTxt.textContent = 'Saving…';
+  clearTimeout(saveT); saveT = setTimeout(save, 600);
+  updateCursor();
+});
+
+editor.addEventListener('scroll', () => {
+  hlCode.parentNode.scrollTop = editor.scrollTop;
+  hlCode.parentNode.scrollLeft = editor.scrollLeft;
+  if (syncOn && !syncLock){
+    syncLock = true;
+    const max = editor.scrollHeight - editor.clientHeight;
+    const r = max > 0 ? editor.scrollTop / max : 0;
+    previewScroll.scrollTop = r * (previewScroll.scrollHeight - previewScroll.clientHeight);
+    requestAnimationFrame(() => syncLock = false);
+  }
+});
+
+['keyup','click','focus'].forEach(ev => editor.addEventListener(ev, updateCursor));
+
+editor.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey){
+    const k = e.key.toLowerCase();
+    if (k === 'b'){ e.preventDefault(); runCmd('bold'); return; }
+    if (k === 'i'){ e.preventDefault(); runCmd('italic'); return; }
+    if (k === 'k'){ e.preventDefault(); runCmd('link'); return; }
+    if (k === 's'){ e.preventDefault(); save(true); return; }
+  }
+  if (e.key === 'Tab'){ e.preventDefault(); insertText('  '); return; }
+  if (e.key === 'Enter' && !mod && !e.shiftKey){
+    const v = editor.value, s = editor.selectionStart;
+    if (s !== editor.selectionEnd) return;
+    const ls = v.lastIndexOf('\n', s - 1) + 1;
+    const m = v.slice(ls, s).match(/^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?([\s\S]*)$/);
+    if (!m) return;
+    e.preventDefault();
+    if (!m[5].trim()){ editor.setSelectionRange(ls, s); insertText(''); return; }
+    let bullet = m[2];
+    const num = bullet.match(/^(\d+)([.)])$/);
+    if (num) bullet = (+num[1] + 1) + num[2];
+    insertText('\n' + m[1] + bullet + m[3] + (m[4] ? '[ ] ' : ''));
+  }
+});
+
+/* ================================================================
+   9 · Autosave / load
+   ================================================================ */
+function save(manual){
+  try { localStorage.setItem(STORAGE, editor.value); } catch(_){}
+  saveState.classList.remove('saving');
+  saveState.classList.add('flash');
+  setTimeout(() => saveState.classList.remove('flash'), 550);
+  saveTxt.textContent = 'Saved';
+  if (manual) toast('Draft saved in this browser');
+}
+
+/* ================================================================
+   10 · Exports & copy
+   ================================================================ */
+function renderedHTML(){
+  const a = previewScroll.querySelector('.md');
+  if (!a) return '';
+  const clone = a.cloneNode(true);
+  clone.querySelectorAll('.codecopy').forEach(b => b.remove());
+  return clone.outerHTML;
+}
+
+function standaloneDoc(){
+  return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    '<title>' + escapeHtml(docTitle()) + '</title>\n' +
+    '<style>' + PREVIEW_CSS + '</style>\n</head>\n' +
+    '<body class="md-page">\n<!-- Exported from Cobalt Markdown Studio -->\n' +
+    renderedHTML() + '\n</body>\n</html>';
+}
+
+function guardEmpty(){
+  if (!editor.value.trim()){ toast('Nothing to export yet — write something first'); return false; }
+  return true;
+}
+
+$('#copyBtn').addEventListener('click', () => {
+  if (!guardEmpty()) return;
+  copyText(renderedHTML())
+    .then(() => toast('Rendered HTML copied to clipboard'))
+    .catch(() => toast('Copy failed — clipboard unavailable'));
+});
+
+$('#htmlBtn').addEventListener('click', () => {
+  if (!guardEmpty()) return;
+  const blob = new Blob([standaloneDoc()], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = slug(docTitle()) + '.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 800);
+  toast('HTML document downloaded');
+});
+
+$('#pdfBtn').addEventListener('click', () => {
+  if (!guardEmpty()) return;
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open(); d.write(standaloneDoc()); d.close();
+  toast('Choose “Save as PDF” in the print dialog');
+  setTimeout(() => {
+    try { f.contentWindow.focus(); f.contentWindow.print(); } catch(_){}
+    setTimeout(() => f.remove(), 4000);
+  }, 380);
+});
+
+/* code-block copy buttons inside preview (delegated) */
+previewScroll.addEventListener('click', e => {
+  const b = e.target.closest('.codecopy');
+  if (!b) return;
+  const code = b.closest('.codeblock').querySelector('code').innerText;
+  copyText(code).then(() => {
+    b.textContent = 'Copied';
+    setTimeout(() => b.textContent = 'Copy', 1400);
+  });
+});
+
+/* ================================================================
+   11 · Split divider
+   ================================================================ */
+let split = parseFloat(localStorage.getItem('cobalt.split')) || 50;
+function setSplit(p){
+  split = Math.min(78, Math.max(22, p));
+  workspace.style.setProperty('--split', split + '%');
+  divider.setAttribute('aria-valuenow', Math.round(split));
+}
+setSplit(split);
+
+divider.addEventListener('pointerdown', e => {
+  divider.setPointerCapture(e.pointerId);
+  document.body.classList.add('resizing');
+  const move = ev => {
+    const r = workspace.getBoundingClientRect();
+    setSplit((ev.clientX - r.left) / r.width * 100);
+  };
+  const up = () => {
+    divider.removeEventListener('pointermove', move);
+    divider.removeEventListener('pointerup', up);
+    divider.removeEventListener('pointercancel', up);
+    document.body.classList.remove('resizing');
+    try { localStorage.setItem('cobalt.split', split); } catch(_){}
+  };
+  divider.addEventListener('pointermove', move);
+  divider.addEventListener('pointerup', up);
+  divider.addEventListener('pointercancel', up);
+});
+divider.addEventListener('dblclick', () => setSplit(50));
+divider.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); setSplit(split - 3); }
+  if (e.key === 'ArrowRight'){ e.preventDefault(); setSplit(split + 3); }
+});
+
+/* ================================================================
+   12 · Scroll sync, new doc, mobile switch
+   ================================================================ */
+let syncOn = localStorage.getItem('cobalt.sync') !== '0', syncLock = false;
+const syncBtn = $('#syncBtn');
+syncBtn.setAttribute('aria-pressed', syncOn);
+syncBtn.addEventListener('click', () => {
+  syncOn = !syncOn;
+  syncBtn.setAttribute('aria-pressed', syncOn);
+  try { localStorage.setItem('cobalt.sync', syncOn ? '1' : '0'); } catch(_){}
+  toast(syncOn ? 'Scroll sync on' : 'Scroll sync off');
+});
+
+$('#newBtn').addEventListener('click', () => {
+  if (!confirm('Replace the current draft with a blank document?')) return;
+  editor.focus();
+  editor.setSelectionRange(0, editor.value.length);
+  insertText('');
+  toast('Fresh draft — happy writing');
+});
+
+document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+  document.body.classList.toggle('m-preview', b.dataset.view === 'preview');
+  document.querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('active', x === b));
+  if (b.dataset.view === 'editor') editor.focus();
+}));
+
+/* ================================================================
+   13 · Material ripple + tooltip
+   ================================================================ */
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.btn,.ibtn,.seg-btn');
+  if (!b) return;
+  const rect = b.getBoundingClientRect();
+  const d = Math.max(rect.width, rect.height) * 2.1;
+  const r = document.createElement('span');
+  r.className = 'ripple';
+  r.style.width = r.style.height = d + 'px';
+  r.style.left = (e.clientX - rect.left - d / 2) + 'px';
+  r.style.top  = (e.clientY - rect.top  - d / 2) + 'px';
+  b.appendChild(r);
+  r.addEventListener('animationend', () => r.remove());
+});
+
+let tipFor = null;
+function showTip(t){
+  tooltip.textContent = t.dataset.tip;
+  tooltip.classList.add('show');
+  const r = t.getBoundingClientRect();
+  tooltip.style.left = Math.max(8, Math.min(innerWidth - tooltip.offsetWidth - 8,
+    r.left + r.width / 2 - tooltip.offsetWidth / 2)) + 'px';
+  tooltip.style.top = (r.bottom + 8) + 'px';
+  tipFor = t;
+}
+function hideTip(){ tooltip.classList.remove('show'); tipFor = null; }
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]');
+  if (t) showTip(t);
+});
+document.addEventListener('mouseout', e => {
+  if (tipFor && !tipFor.contains(e.relatedTarget)) hideTip();
+});
+document.addEventListener('mousedown', hideTip);
+toolbar.addEventListener('scroll', hideTip);
+
+/* ================================================================
+   14 · Boot
+   ================================================================ */
+const saved = localStorage.getItem(STORAGE);
+editor.value = saved !== null ? saved : STARTER;
+renderHighlight();
+render();
+updateCursor();
+editor.focus();
+editor.setSelectionRange(0, 0);
+})();
+</script>
+</body>
+</html>
