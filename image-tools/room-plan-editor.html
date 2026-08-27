@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Room Plan Editor</title>
+<style>
+  :root {
+    --primary: #1976d2;
+    --primary-dark: #125a9e;
+    --primary-light: #e3f2fd;
+    --accent: #2196f3;
+    --bg: #f5f8fc;
+    --surface: #ffffff;
+    --text: #1f2d3d;
+    --text-muted: #6b7a90;
+    --border: #e1e8f0;
+    --shadow-sm: 0 1px 3px rgba(25,118,210,0.08);
+    --shadow-md: 0 4px 12px rgba(25,118,210,0.12);
+    --shadow-lg: 0 8px 24px rgba(25,118,210,0.18);
+    --radius: 10px;
+    --transition: 0.2s cubic-bezier(.4,0,.2,1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-sm);
+    z-index: 10;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 18px;
+    color: var(--primary);
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 16px;
+    box-shadow: var(--shadow-md);
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* Main layout */
+  main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .tool-section h3 {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .tool-btn {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: all var(--transition);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .tool-btn:hover {
+    border-color: var(--accent);
+    background: var(--primary-light);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+  .tool-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    box-shadow: var(--shadow-md);
+  }
+  .tool-btn svg {
+    width: 32px;
+    height: 20px;
+  }
+
+  .action-btn {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all var(--transition);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: inherit;
+    flex: 1;
+  }
+  .action-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--primary-light);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+  .action-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .action-btn.primary {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+  .action-btn.primary:hover:not(:disabled) {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+  }
+  .action-btn.danger:hover:not(:disabled) {
+    border-color: #ef5350;
+    background: #ffebee;
+    color: #c62828;
+  }
+
+  .action-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* Canvas area */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(rgba(25,118,210,0.04) 1px, transparent 1px) 0 0 / 20px 20px,
+      linear-gradient(90deg, rgba(25,118,210,0.04) 1px, transparent 1px) 0 0 / 20px 20px,
+      var(--surface);
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(31,45,61,0.85);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow-md);
+    transition: opacity var(--transition);
+  }
+
+  .stats {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--text-muted);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--text);
+    color: white;
+    padding: 12px 20px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s ease;
+    z-index: 100;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    header { padding: 10px 14px; }
+    .logo { font-size: 15px; }
+    .logo-icon { width: 28px; height: 28px; font-size: 14px; }
+    .header-actions .action-btn span { display: none; }
+    .header-actions .action-btn { padding: 8px 10px; }
+
+    main { flex-direction: column; }
+    .toolbar {
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      flex-direction: row;
+      padding: 10px;
+      gap: 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-height: 140px;
+    }
+    .tool-section { min-width: max-content; }
+    .tool-section h3 { margin-bottom: 6px; font-size: 10px; }
+    .tool-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tool-btn { padding: 8px 6px; font-size: 10px; }
+    .tool-btn svg { width: 26px; height: 16px; }
+    .action-row { flex-direction: column; gap: 6px; }
+    .hint { font-size: 11px; bottom: 10px; }
+    .stats { top: 8px; right: 8px; font-size: 11px; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⌂</div>
+      <span>Room Plan Editor</span>
+    </div>
+    <div class="header-actions">
+      <button class="action-btn" id="btnLoad" title="Load plan">
+        📂 <span>Load</span>
+      </button>
+      <button class="action-btn" id="btnSave" title="Save plan (JSON)">
+        💾 <span>Save</span>
+      </button>
+      <button class="action-btn primary" id="btnExport" title="Export PNG">
+        🖼️ <span>Export PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="toolbar">
+      <div class="tool-section">
+        <h3>Line Type</h3>
+        <div class="tool-grid">
+          <button class="tool-btn active" data-type="wall" title="Solid Wall">
+            <svg viewBox="0 0 32 20"><line x1="2" y1="10" x2="30" y2="10" stroke="#1f2d3d" stroke-width="3" stroke-linecap="round"/></svg>
+            Wall
+          </button>
+          <button class="tool-btn" data-type="broken" title="Broken Line">
+            <svg viewBox="0 0 32 20"><line x1="2" y1="10" x2="30" y2="10" stroke="#1f2d3d" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/></svg>
+            Broken
+          </button>
+          <button class="tool-btn" data-type="door" title="Door">
+            <svg viewBox="0 0 32 20">
+              <line x1="2" y1="14" x2="10" y2="14" stroke="#1f2d3d" stroke-width="2"/>
+              <line x1="22" y1="14" x2="30" y2="14" stroke="#1f2d3d" stroke-width="2"/>
+              <path d="M 10 14 A 12 12 0 0 1 22 14" stroke="#1976d2" stroke-width="1.5" fill="none"/>
+              <line x1="10" y1="14" x2="10" y2="2" stroke="#1976d2" stroke-width="1.5"/>
+            </svg>
+            Door
+          </button>
+          <button class="tool-btn" data-type="window" title="Window">
+            <svg viewBox="0 0 32 20">
+              <line x1="2" y1="10" x2="30" y2="10" stroke="#1f2d3d" stroke-width="2"/>
+              <line x1="10" y1="6" x2="22" y2="6" stroke="#1976d2" stroke-width="1.5"/>
+              <line x1="10" y1="14" x2="22" y2="14" stroke="#1976d2" stroke-width="1.5"/>
+            </svg>
+            Window
+          </button>
+        </div>
+      </div>
+
+      <div class="tool-section">
+        <h3>Actions</h3>
+        <div class="action-row">
+          <button class="action-btn" id="btnUndo" disabled title="Undo (Ctrl+Z)">
+            ↶ <span>Undo</span>
+          </button>
+          <button class="action-btn" id="btnRedo" disabled title="Redo (Ctrl+Y)">
+            ↷ <span>Redo</span>
+          </button>
+        </div>
+        <div class="action-row">
+          <button class="action-btn danger" id="btnClear" title="Clear canvas">
+            🗑️ <span>Clear</span>
+          </button>
+          <button class="action-btn" id="btnFinish" title="Finish current line (Esc)">
+            ✓ <span>Finish</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tool-section">
+        <h3>Help</h3>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+          Click to place points. Double-click or press <b>Esc</b> to finish. <b>Ctrl+Z/Y</b> for undo/redo.
+        </div>
+      </div>
+    </aside>
+
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div class="stats" id="stats">0 elements</div>
+      <div class="hint" id="hint">Click to start drawing</div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  const stats = document.getElementById('stats');
+  const toast = document.getElementById('toast');
+
+  let dpr = window.devicePixelRatio || 1;
+  let W = 0, H = 0;
+
+  // Data
+  let elements = [];          // completed {type, points:[{x,y},...]}
+  let currentType = 'wall';
+  let currentPoints = [];     // points being drawn
+  let mousePos = null;
+
+  // History
+  let history = [];
+  let historyIndex = -1;
+
+  // --- Resize ---
+  function resize() {
+    const wrap = canvas.parentElement;
+    const rect = wrap.getBoundingClientRect();
+    W = rect.width;
+    H = rect.height;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  window.addEventListener('resize', resize);
+
+  // --- Drawing ---
+  function drawSegment(p1, p2, type, isPreview=false) {
+    const alpha = isPreview ? 0.5 : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (type === 'wall') {
+      ctx.strokeStyle = '#1f2d3d';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    else if (type === 'broken') {
+      ctx.strokeStyle = '#1f2d3d';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    else if (type === 'door') {
+      // Draw door as arc with gap
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+
+      // Gap (door width) = 80% of segment
+      const doorLen = len * 0.8;
+      const startOffset = (len - doorLen) / 2;
+
+      const sx = p1.x + Math.cos(angle) * startOffset;
+      const sy = p1.y + Math.sin(angle) * startOffset;
+      const ex = p1.x + Math.cos(angle) * (startOffset + doorLen);
+      const ey = p1.y + Math.sin(angle) * (startOffset + doorLen);
+
+      // Wall segments on either side
+      ctx.strokeStyle = '#1f2d3d';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(sx, sy);
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      // Door leaf (line from hinge)
+      ctx.strokeStyle = '#1976d2';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      const perpX = -Math.sin(angle);
+      const perpY = Math.cos(angle);
+      ctx.lineTo(sx + perpX * doorLen, sy + perpY * doorLen);
+      ctx.stroke();
+
+      // Arc
+      ctx.strokeStyle = '#1976d2';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      const startA = Math.atan2(perpY, perpX);
+      ctx.arc(sx, sy, doorLen, startA, startA + Math.PI/2 * Math.sign(Math.sin(angle) || 1), Math.sin(angle) < 0);
+      // Simpler: just draw quarter arc
+      ctx.beginPath();
+      ctx.arc(sx, sy, doorLen, angle, angle + Math.PI/2, false);
+      ctx.stroke();
+    }
+    else if (type === 'window') {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+
+      const winLen = len * 0.7;
+      const startOffset = (len - winLen) / 2;
+
+      // Full wall line
+      ctx.strokeStyle = '#1f2d3d';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      // Window: two parallel thin lines across wall
+      const perpX = -Math.sin(angle);
+      const perpY = Math.cos(angle);
+      const offset = 5;
+
+      const wsx = p1.x + Math.cos(angle) * startOffset;
+      const wsy = p1.y + Math.sin(angle) * startOffset;
+      const wex = p1.x + Math.cos(angle) * (startOffset + winLen);
+      const wey = p1.y + Math.sin(angle) * (startOffset + winLen);
+
+      ctx.strokeStyle = '#1976d2';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(wsx + perpX * offset, wsy + perpY * offset);
+      ctx.lineTo(wex + perpX * offset, wey + perpY * offset);
+      ctx.moveTo(wsx - perpX * offset, wsy - perpY * offset);
+      ctx.lineTo(wex - perpX * offset, wey - perpY * offset);
+      ctx.stroke();
+
+      // Cover middle of wall with white to "break" it visually
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wsx, wsy);
+      ctx.lineTo(wex, wey);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPoint(p, active=false) {
+    ctx.fillStyle = active ? '#1976d2' : '#1f2d3d';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, active ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (active) {
+      ctx.strokeStyle = 'rgba(25,118,210,0.3)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw completed elements
+    for (const el of elements) {
+      for (let i = 0; i < el.points.length - 1; i++) {
+        drawSegment(el.points[i], el.points[i+1], el.type);
+      }
+      for (const p of el.points) drawPoint(p);
+    }
+
+    // Draw current in-progress line
+    if (currentPoints.length > 0) {
+      for (let i = 0; i < currentPoints.length - 1; i++) {
+        drawSegment(currentPoints[i], currentPoints[i+1], currentType);
+      }
+      for (const p of currentPoints) drawPoint(p);
+
+      // Preview to mouse
+      if (mousePos) {
+        const last = currentPoints[currentPoints.length - 1];
+        drawSegment(last, mousePos, currentType, true);
+      }
+
+      // Highlight first point if closing
+      if (currentPoints.length >= 2 && mousePos) {
+        const first = currentPoints[0];
+        if (Math.hypot(mousePos.x - first.x, mousePos.y - first.y) < 12) {
+          drawPoint(first, true);
+        }
+      }
+    }
+  }
+
+  // --- History ---
+  function pushHistory() {
+    history = history.slice(0, historyIndex + 1);
+    history.push(JSON.parse(JSON.stringify(elements)));
+    historyIndex = history.length - 1;
+    if (history.length > 100) {
+      history.shift();
+      historyIndex--;
+    }
+    updateButtons();
+  }
+  function undo() {
+    if (historyIndex > 0) {
+      historyIndex--;
+      elements = JSON.parse(JSON.stringify(history[historyIndex]));
+      updateButtons();
+      draw();
+    }
+  }
+  function redo() {
+    if (historyIndex < history.length - 1) {
+      historyIndex++;
+      elements = JSON.parse(JSON.stringify(history[historyIndex]));
+      updateButtons();
+      draw();
+    }
+  }
+  function updateButtons() {
+    document.getElementById('btnUndo').disabled = historyIndex <= 0;
+    document.getElementById('btnRedo').disabled = historyIndex >= history.length - 1;
+    const total = elements.reduce((s, e) => s + Math.max(0, e.points.length - 1), 0);
+    stats.textContent = total + ' element' + (total !== 1 ? 's' : '');
+  }
+
+  // --- Events ---
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+  }
+
+  function handleClick(e) {
+    const p = getPos(e);
+
+    // Check if closing the loop
+    if (currentPoints.length >= 2) {
+      const first = currentPoints[0];
+      if (Math.hypot(p.x - first.x, p.y - first.y) < 12) {
+        finishLine(true);
+        return;
+      }
+    }
+
+    currentPoints.push(p);
+    if (currentPoints.length === 1) {
+      hint.textContent = 'Click next point • Esc to finish';
+    }
+    draw();
+  }
+
+  function handleMove(e) {
+    mousePos = getPos(e);
+    draw();
+  }
+
+  function handleLeave() {
+    mousePos = null;
+    draw();
+  }
+
+  function finishLine(closeLoop = false) {
+    if (currentPoints.length >= 2) {
+      if (closeLoop) currentPoints.push({...currentPoints[0]});
+      elements.push({ type: currentType, points: [...currentPoints] });
+      pushHistory();
+    }
+    currentPoints = [];
+    hint.textContent = 'Click to start drawing';
+    draw();
+  }
+
+  canvas.addEventListener('click', handleClick);
+  canvas.addEventListener('mousemove', handleMove);
+  canvas.addEventListener('mouseleave', handleLeave);
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleClick(e); }, {passive: false});
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); }, {passive: false});
+
+  canvas.addEventListener('dblclick', () => finishLine(false));
+
+  // --- Tool buttons ---
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentType = btn.dataset.type;
+    });
+  });
+
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnFinish').addEventListener('click', () => finishLine(false));
+  document.getElementById('btnClear').addEventListener('click', () => {
+    if (elements.length === 0 && currentPoints.length === 0) return;
+    if (!confirm('Clear the entire plan?')) return;
+    elements = [];
+    currentPoints = [];
+    pushHistory();
+    draw();
+    showToast('Canvas cleared');
+  });
+
+  // Keyboard
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') finishLine(false);
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) { e.preventDefault(); redo(); }
+  });
+
+  // --- Save / Load / Export ---
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  document.getElementById('btnSave').addEventListener('click', () => {
+    const data = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      elements: elements
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'room-plan-' + Date.now() + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    localStorage.setItem('roomPlan_last', JSON.stringify(data));
+    showToast('Plan saved');
+  });
+
+  document.getElementById('btnLoad').addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data.elements && Array.isArray(data.elements)) {
+            elements = data.elements;
+            currentPoints = [];
+            pushHistory();
+            draw();
+            showToast('Plan loaded (' + elements.length + ' shapes)');
+          } else {
+            showToast('Invalid plan file');
+          }
+        } catch (err) {
+          showToast('Error reading file');
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  });
+
+  document.getElementById('btnExport').addEventListener('click', () => {
+    // Render to offscreen canvas with white bg and padding
+    const padding = 40;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const allPts = elements.flatMap(e => e.points);
+    if (allPts.length === 0) {
+      showToast('Nothing to export');
+      return;
+    }
+    for (const p of allPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const contentW = (maxX - minX) || 200;
+    const contentH = (maxY - minY) || 200;
+    const expW = contentW + padding * 2;
+    const expH = contentH + padding * 2;
+
+    const off = document.createElement('canvas');
+    off.width = expW * 2;
+    off.height = expH * 2;
+    const octx = off.getContext('2d');
+    octx.scale(2, 2);
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, expW, expH);
+
+    // Temporarily swap context
+    const savedCtx = ctx;
+    const savedW = W, savedH = H;
+    // We'll just draw manually using octx by redirecting
+    // Simpler: translate and reuse drawSegment via closure trick
+    const origCtx = ctx;
+    // Monkey-patch: replace global ctx reference temporarily
+    window._expCtx = octx;
+    const offsetX = padding - minX;
+    const offsetY = padding - minY;
+    octx.translate(offsetX, offsetY);
+
+    // Draw grid
+    octx.save();
+    octx.strokeStyle = 'rgba(25,118,210,0.08)';
+    octx.lineWidth = 1;
+    const gridStep = 20;
+    for (let x = Math.floor(minX/gridStep)*gridStep; x <= maxX; x += gridStep) {
+      octx.beginPath();
+      octx.moveTo(x, minY - padding);
+      octx.lineTo(x, maxY + padding);
+      octx.stroke();
+    }
+    for (let y = Math.floor(minY/gridStep)*gridStep; y <= maxY; y += gridStep) {
+      octx.beginPath();
+      octx.moveTo(minX - padding, y);
+      octx.lineTo(maxX + padding, y);
+      octx.stroke();
+    }
+    octx.restore();
+
+    // Draw elements using octx
+    const realCtx = ctx;
+    // Replace ctx temporarily
+    Object.defineProperty(window, 'ctx', { value: octx, configurable: true, writable: true });
+    // Since drawSegment uses closure ctx, reassign
+    // Easier: just call drawSegment with octx by temporarily swapping module-level ctx
+    // We'll use a workaround: call a version that accepts ctx
+    for (const el of elements) {
+      for (let i = 0; i < el.points.length - 1; i++) {
+        drawSegmentTo(octx, el.points[i], el.points[i+1], el.type);
+      }
+      for (const p of el.points) {
+        octx.fillStyle = '#1f2d3d';
+        octx.beginPath();
+        octx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        octx.fill();
+      }
+    }
+
+    off.toBlob((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'room-plan-' + Date.now() + '.png';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('PNG exported');
+    });
+  });
+
+  // Duplicate drawSegment that accepts a context (for export)
+  function drawSegmentTo(c, p1, p2, type) {
+    c.save();
+    if (type === 'wall') {
+      c.strokeStyle = '#1f2d3d';
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(p1.x, p1.y);
+      c.lineTo(p2.x, p2.y);
+      c.stroke();
+    }
+    else if (type === 'broken') {
+      c.strokeStyle = '#1f2d3d';
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      c.setLineDash([8, 6]);
+      c.beginPath();
+      c.moveTo(p1.x, p1.y);
+      c.lineTo(p2.x, p2.y);
+      c.stroke();
+    }
+    else if (type === 'door') {
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+      const doorLen = len * 0.8;
+      const startOffset = (len - doorLen) / 2;
+      const sx = p1.x + Math.cos(angle) * startOffset;
+      const sy = p1.y + Math.sin(angle) * startOffset;
+      const ex = p1.x + Math.cos(angle) * (startOffset + doorLen);
+      const ey = p1.y + Math.sin(angle) * (startOffset + doorLen);
+
+      c.strokeStyle = '#1f2d3d';
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(p1.x, p1.y); c.lineTo(sx, sy);
+      c.moveTo(ex, ey); c.lineTo(p2.x, p2.y);
+      c.stroke();
+
+      const perpX = -Math.sin(angle), perpY = Math.cos(angle);
+      c.strokeStyle = '#1976d2';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.lineTo(sx + perpX * doorLen, sy + perpY * doorLen);
+      c.stroke();
+
+      c.strokeStyle = '#1976d2';
+      c.lineWidth = 1.5;
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(sx, sy, doorLen, angle, angle + Math.PI/2, false);
+      c.stroke();
+    }
+    else if (type === 'window') {
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+      const winLen = len * 0.7;
+      const startOffset = (len - winLen) / 2;
+
+      c.strokeStyle = '#1f2d3d';
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(p1.x, p1.y);
+      c.lineTo(p2.x, p2.y);
+      c.stroke();
+
+      const perpX = -Math.sin(angle), perpY = Math.cos(angle);
+      const offset = 5;
+      const wsx = p1.x + Math.cos(angle) * startOffset;
+      const wsy = p1.y + Math.sin(angle) * startOffset;
+      const wex = p1.x + Math.cos(angle) * (startOffset + winLen);
+      const wey = p1.y + Math.sin(angle) * (startOffset + winLen);
+
+      c.strokeStyle = '#1976d2';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(wsx + perpX * offset, wsy + perpY * offset);
+      c.lineTo(wex + perpX * offset, wey + perpY * offset);
+      c.moveTo(wsx - perpX * offset, wsy - perpY * offset);
+      c.lineTo(wex - perpX * offset, wey - perpY * offset);
+      c.stroke();
+
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(wsx, wsy);
+      c.lineTo(wex, wey);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // --- Init ---
+  pushHistory(); // initial empty state
+  resize();
+
+  // Auto-load last plan from localStorage if exists
+  try {
+    const last = localStorage.getItem('roomPlan_last');
+    if (last) {
+      const data = JSON.parse(last);
+      if (data && data.elements && data.elements.length > 0) {
+        if (confirm('Restore your last saved plan?')) {
+          elements = data.elements;
+          pushHistory();
+          draw();
+        }
+      }
+    }
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
