@@ -375,6 +375,17 @@
     font-size: 11px;
     margin-left: 5px;
   }
+  
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 160px;
+    cursor: pointer;
+  }
+  .range-value {
+    color: var(--text-dim);
+    font-size: 12px;
+    min-width: 36px;
+  }
 
   @media (max-width: 768px) {
     body { padding: 10px; }
@@ -612,6 +623,38 @@
         </div>
       </div>
     </div>
+	
+	<div class="collapsible-section" id="section-vignette">
+      <div class="section-header">
+        <span class="section-title">🌑 Vignette</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="section-content">
+        <div class="control-row">
+          <label>Strength:</label>
+          <input type="range" id="vignette-strength" min="0" max="100" value="50" />
+          <span class="range-value" id="vignette-strength-val">50%</span>
+        </div>
+        <div class="control-row">
+          <label>Size:</label>
+          <input type="range" id="vignette-size" min="10" max="100" value="50" />
+          <span class="range-value" id="vignette-size-val">50%</span>
+        </div>
+        <div class="control-row">
+          <label>Softness:</label>
+          <input type="range" id="vignette-softness" min="0" max="100" value="60" />
+          <span class="range-value" id="vignette-softness-val">60%</span>
+        </div>
+        <div class="control-row">
+          <label>Color:</label>
+          <input type="color" id="vignette-color" value="#000000" />
+        </div>
+        <div class="control-row">
+          <button id="btn-apply-vignette" class="success">Apply Vignette</button>
+          <button id="btn-remove-vignette" class="danger">Remove Vignette</button>
+        </div>
+      </div>
+    </div>
 
     <div class="collapsible-section" id="section-export">
       <div class="section-header">
@@ -671,6 +714,13 @@
 
   let onebitThreshold = 128;
   let lastOnebitThreshold = 128;
+  
+    // Vignette state
+  let vignetteEnabled = false;
+  let vignetteStrength = 50;   // 0-100
+  let vignetteSize = 50;       // 0-100 (larger = bigger clear center)
+  let vignetteSoftness = 60;   // 0-100
+  let vignetteColor = '#000000';
 
   // ✅ Expanded zoom steps to properly fit massive 4K+ images
   const ZOOM_STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.66, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0];
@@ -871,8 +921,21 @@
     currentBgColor = 'transparent';
     selectedColor = null;
     cornerRadius = 20;
-    onebitThreshold = 128;
+	onebitThreshold = 128;
     lastOnebitThreshold = 128;
+
+    vignetteEnabled = false;
+    vignetteStrength = 50;
+    vignetteSize = 50;
+    vignetteSoftness = 60;
+    vignetteColor = '#000000';
+    document.getElementById('vignette-strength').value = 50;
+    document.getElementById('vignette-size').value = 50;
+    document.getElementById('vignette-softness').value = 60;
+    document.getElementById('vignette-color').value = '#000000';
+    document.getElementById('vignette-strength-val').textContent = '50%';
+    document.getElementById('vignette-size-val').textContent = '50%';
+    document.getElementById('vignette-softness-val').textContent = '60%';
 
     document.getElementById('tolerance').value = 30;
     document.getElementById('smoothing').value = 2;
@@ -1286,7 +1349,9 @@
       ctx.drawImage(fc, 0, 0);
     }
 
-    if (currentFilter === '1bit') apply1BitFilter(ctx, cw, ch);
+	if (currentFilter === '1bit') apply1BitFilter(ctx, cw, ch);
+
+    if (vignetteEnabled) applyVignette(ctx, cw, ch);
 
     ctx.restore();
     return canvas;
@@ -1363,6 +1428,84 @@
     else appliedEdits.push(filterName);
     updateEditTags();
   }
+  
+    // ========== Vignette ==========
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return {
+      r: parseInt(h.substring(0, 2), 16),
+      g: parseInt(h.substring(2, 4), 16),
+      b: parseInt(h.substring(4, 6), 16)
+    };
+  }
+
+  function applyVignette(ctx, width, height) {
+    const { r, g, b } = hexToRgb(vignetteColor);
+    const cx = width / 2;
+    const cy = height / 2;
+    const maxRadius = Math.sqrt(cx * cx + cy * cy);
+
+    // Size: where the clear center ends. Softness: how wide the fade is.
+    const sizeNorm = vignetteSize / 100;
+    const softNorm = vignetteSoftness / 100;
+    const innerStop = Math.max(0, Math.min(0.95, sizeNorm * (1 - softNorm * 0.9)));
+    const innerRadius = maxRadius * innerStop;
+    const alpha = vignetteStrength / 100;
+
+    const grad = ctx.createRadialGradient(cx, cy, innerRadius, cx, cy, maxRadius);
+    grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},${alpha})`);
+
+    ctx.save();
+    // 'source-atop' only paints over existing pixels, so transparent
+    // areas (removed background, shape mask) stay transparent.
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  function updateVignetteEdit() {
+    appliedEdits = appliedEdits.filter(e => !e.startsWith('vignette-'));
+    if (vignetteEnabled) appliedEdits.push(`vignette-${vignetteStrength}`);
+    updateEditTags();
+  }
+
+  function bindVignetteSlider(id, valId, setter) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      const v = parseInt(el.value);
+      document.getElementById(valId).textContent = v + '%';
+      setter(v);
+      if (vignetteEnabled && originalImage) {
+        updateVignetteEdit();
+        applyPreviewFilter();
+      }
+    });
+  }
+
+  bindVignetteSlider('vignette-strength', 'vignette-strength-val', v => vignetteStrength = v);
+  bindVignetteSlider('vignette-size', 'vignette-size-val', v => vignetteSize = v);
+  bindVignetteSlider('vignette-softness', 'vignette-softness-val', v => vignetteSoftness = v);
+
+  document.getElementById('vignette-color').addEventListener('input', (e) => {
+    vignetteColor = e.target.value;
+    if (vignetteEnabled && originalImage) applyPreviewFilter();
+  });
+
+  document.getElementById('btn-apply-vignette').onclick = () => {
+    if (!originalImage) { alert('Please load an image first.'); return; }
+    vignetteEnabled = true;
+    updateVignetteEdit();
+    applyPreviewFilter();
+  };
+
+  document.getElementById('btn-remove-vignette').onclick = () => {
+    if (!originalImage) return;
+    vignetteEnabled = false;
+    updateVignetteEdit();
+    applyPreviewFilter();
+  };
 
   // ========== Export ==========
   function exportImage(format) {
